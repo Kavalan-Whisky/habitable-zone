@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>適居帶計算機｜恆星適居帶與系外行星</title>
+<style>
+:root{--bg:#0a0d1a;--panel:#121830;--panel2:#182040;--ink:#e9ecf8;--mut:#9aa7c7;--acc:#ffd166;--acc2:#6ee7ff;--good:#4ade80;--opt:#a3e635;--hot:#fb923c;--cold:#60a5fa;--line:#26335c}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(1000px 500px at 15% -10%,#23306b,var(--bg));color:var(--ink);font-family:system-ui,-apple-system,"PingFang TC","Microsoft JhengHei",sans-serif;line-height:1.55}
+main{max-width:1080px;margin:0 auto;padding:18px 14px 40px}
+h1{font-size:clamp(24px,5vw,38px);margin:.2em 0}.sub{color:var(--mut);max-width:780px}
+.grid{display:grid;grid-template-columns:1fr;gap:14px}@media(min-width:860px){.grid{grid-template-columns:380px 1fr}}
+.card{background:linear-gradient(180deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:14px;padding:16px}
+.card h2{font-size:17px;margin:0 0 10px;color:var(--acc)}
+label{display:block;font-size:14px;margin:12px 0 2px}label b{float:right;color:var(--acc2);font-variant-numeric:tabular-nums}
+input[type=range]{width:100%;accent-color:var(--acc)}
+.presets{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0}
+button{background:#1d2a52;color:var(--ink);border:1px solid var(--line);border-radius:999px;padding:7px 13px;cursor:pointer;font-size:14px}
+button:hover,button.on{background:var(--acc);color:#1a1405;border-color:var(--acc)}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.stat{background:#0b1226;border:1px solid var(--line);border-radius:10px;padding:10px}
+.stat .k{font-size:12px;color:var(--mut)}.stat .v{font-size:19px;font-weight:700;font-variant-numeric:tabular-nums}
+.stat .u{font-size:12px;color:var(--mut)}
+canvas{width:100%;height:auto;display:block;background:#05080f;border:1px solid var(--line);border-radius:10px}
+.note{font-size:13px;color:var(--mut)}code{color:var(--acc2)}
+#verdict{font-size:17px;font-weight:700;margin:8px 0}
+table{width:100%;border-collapse:collapse;font-size:14px}th,td{padding:6px 8px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--mut);font-weight:600}td.num{text-align:right;font-variant-numeric:tabular-nums}
+details{margin-top:12px}summary{cursor:pointer;color:var(--acc2)}
+footer{margin-top:22px;font-size:13px;color:var(--mut);border-top:1px solid var(--line);padding-top:12px}
+.legend{font-size:13px;color:var(--mut)}.sw{display:inline-block;width:16px;height:10px;border-radius:2px;vertical-align:middle;margin:0 4px}
+</style>
+</head>
+<body>
+<main>
+<h1>🌍 適居帶計算機</h1>
+<p class="sub">恆星周圍多遠的地方，行星表面才可能有液態水？用 Kopparapu 等人的一維氣候模型多項式，由恆星<b>光度與有效溫度</b>算出保守／樂觀適居帶（habitable zone）邊界，再把已知系外行星放進去比對。</p>
+
+<div class="presets" id="planets"></div>
+
+<div class="grid">
+<section class="card">
+<h2>⭐ 恆星與行星參數</h2>
+<label>恆星有效溫度 Teff <b id="vTeff"></b></label>
+<input type="range" id="sTeff" min="2400" max="7500" step="10" value="5778">
+<label>恆星半徑 <b id="vRadius"></b></label>
+<input type="range" id="sRadius" min="-1.3" max="0.7" step="0.005" value="0">
+<label>恆星質量 <b id="vMass"></b></label>
+<input type="range" id="sMass" min="-1.3" max="0.5" step="0.005" value="0">
+<label>行星軌道半長軸 a <b id="vA"></b></label>
+<input type="range" id="sA" min="-2" max="1" step="0.002" value="0">
+<label>行星反照率（Bond albedo） <b id="vAlbedo"></b></label>
+<input type="range" id="sAlbedo" min="0" max="0.9" step="0.01" value="0.3">
+<p class="note">光度由 Stefan–Boltzmann 定律推得：L/L☉ = (R/R☉)²(Teff/5778 K)⁴。Kopparapu 多項式適用 Teff ≈ 2600–7200 K，超出範圍僅為外推，結果會標示警告。</p>
+<p class="note">簡化標示：適居帶假設類地行星（氮氣大氣、水/二氧化碳溫室效應、碳酸鹽–矽酸鹽循環）；未計潮汐鎖定、恆星活動/閃焰、大氣逃逸、行星質量與地質、雲層回饋細節。「在適居帶內」≠ 有水或有生命。</p>
+</section>
+
+<section>
+<div class="card">
+<h2>🎯 判定</h2>
+<div id="verdict"></div>
+<div class="stats">
+<div class="stat"><div class="k">恆星光度 L</div><div class="v" id="rLum">–</div></div>
+<div class="stat"><div class="k">保守適居帶（失控溫室–最大溫室）</div><div class="v" id="rCons">–</div></div>
+<div class="stat"><div class="k">樂觀適居帶（近代金星–早期火星）</div><div class="v" id="rOpt">–</div></div>
+<div class="stat"><div class="k">行星接收輻射（地球＝1）</div><div class="v" id="rInsol">–</div></div>
+<div class="stat"><div class="k">平衡溫度 Teq（全行星均勻再輻射）</div><div class="v" id="rTeq">–</div></div>
+<div class="stat"><div class="k">軌道週期（克卜勒第三定律）</div><div class="v" id="rPeriod">–</div></div>
+</div>
+<p class="legend"><span class="sw" style="background:#4ade80"></span>保守適居帶　<span class="sw" style="background:#a3e635;opacity:.55"></span>樂觀適居帶延伸　<span class="sw" style="background:#fb923c"></span>太熱　<span class="sw" style="background:#60a5fa"></span>太冷　橫軸 AU（對數）</p>
+<canvas id="chart" width="900" height="300"></canvas>
+</div>
+
+<div class="card" style="margin-top:14px">
+<h2>🧪 五條邊界（Kopparapu 式）</h2>
+<table>
+<tr><th>邊界</th><th>物理意義</th><th style="text-align:right">Seff（地球輻射倍數）</th><th style="text-align:right">距離 (AU)</th></tr>
+<tbody id="boundsBody"></tbody>
+</table>
+<details>
+<summary>公式與係數說明</summary>
+<p class="note">
+每條邊界的臨界輻射 <code>Seff = Seff☉ + aT* + bT*² + cT*³ + dT*⁴</code>，其中 T* = Teff − 5780 K，係數取自 Kopparapu et al. (2013, ApJ 765:131) 與 2014 年勘誤（失控溫室邊界）；邊界距離 <code>d = √(L/L☉ ÷ Seff)</code> AU。<br>
+保守適居帶 = 失控溫室（內）至最大溫室（外）；樂觀適居帶 = 近代金星（內，經驗值）至早期火星（外，經驗值）。太陽的結果約為保守 0.98–1.71 AU、樂觀 0.75–1.77 AU。<br>
+平衡溫度 <code>Teq = Teff·√(R★/2a)·(1−A)<sup>1/4</sup></code>，假設熱量均勻分布全行星、無溫室效應（地球 A=0.3 時約 255 K，實際地表 288 K 差在溫室效應）。<br>
+軌道週期 P(年)=√(a³/M★)，a 以 AU、M★ 以太陽質量計。行星預設的恆星/軌道參數為文獻近似值（見 README）。
+</p>
+</details>
+</div>
+</section>
+</div>
+
+<footer>
+<b>免責聲明</b>：本頁為非營利教育模擬，採 Kopparapu 等人一維氣候模型的公開多項式近似與上文明示之簡化；適居帶位置隨模型假設而變，行星是否真有液態水或生命需大氣觀測證據，本頁判定不構成天文學結論。
+</footer>
+</main>
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const TSUN=5778, RSUN_AU=0.00465047; // solar radius in AU
+// Kopparapu et al. 2013 (+2014 erratum runaway greenhouse) coefficients
+const BOUNDARIES=[
+ {key:"recentVenus",name:"近代金星 Recent Venus",meaning:"樂觀內緣（經驗：金星約在此失去海洋）",s:1.776,a:2.136e-4,b:2.533e-8,c:-1.332e-11,d:-3.097e-15},
+ {key:"runaway",name:"失控溫室 Runaway Greenhouse",meaning:"保守內緣（海洋蒸發、失控暖化）",s:1.051,a:1.324e-4,b:1.580e-8,c:-8.308e-12,d:-1.931e-15},
+ {key:"moist",name:"潮濕溫室 Moist Greenhouse",meaning:"內緣參考（平流層水氣、氫逃逸）",s:1.014,a:8.177e-5,b:1.706e-9,c:-4.324e-12,d:-6.646e-16},
+ {key:"maxGreenhouse",name:"最大溫室 Maximum Greenhouse",meaning:"保守外緣（CO₂ 溫室效應極限）",s:0.343,a:5.547e-5,b:1.526e-9,c:-2.874e-12,d:-5.011e-16},
+ {key:"earlyMars",name:"早期火星 Early Mars",meaning:"樂觀外緣（經驗：火星曾有液態水）",s:0.320,a:5.547e-5,b:1.526e-9,c:-2.874e-12,d:-5.011e-16}
+];
+function seff(bound,teff){const t=teff-5780;return bound.s+bound.a*t+bound.b*t*t+bound.c*t*t*t+bound.d*t*t*t*t}
+function luminosityLsun(radiusRsun,teff){return radiusRsun*radiusRsun*Math.pow(teff/TSUN,4)}
+function boundaryDistanceAU(lumLsun,bound,teff){return Math.sqrt(lumLsun/seff(bound,teff))}
+function hzBoundaries(lumLsun,teff){
+  const out={};
+  BOUNDARIES.forEach(b=>out[b.key]={seff:seff(b,teff),au:boundaryDistanceAU(lumLsun,b,teff),name:b.name});
+  out.conservative={inner:out.runaway.au,outer:out.maxGreenhouse.au};
+  out.optimistic={inner:out.recentVenus.au,outer:out.earlyMars.au};
+  return out;
+}
+function insolationEarth(lumLsun,aAU){return lumLsun/(aAU*aAU)}
+function equilibriumTempK(teff,radiusRsun,aAU,albedo){
+  return teff*Math.sqrt(radiusRsun*RSUN_AU/(2*aAU))*Math.pow(1-albedo,0.25);
+}
+function orbitalPeriodDays(aAU,massMsun){return 365.25*Math.sqrt(aAU*aAU*aAU/massMsun)}
+function classify(aAU,hz){
+  if(aAU<hz.optimistic.inner)return "too-hot";
+  if(aAU<hz.conservative.inner)return "optimistic-inner";
+  if(aAU<=hz.conservative.outer)return "conservative";
+  if(aAU<=hz.optimistic.outer)return "optimistic-outer";
+  return "too-cold";
+}
+const CLASS_INFO={
+ "too-hot":{label:"🔥 太熱：在樂觀適居帶內緣之內",color:"#fb923c"},
+ "optimistic-inner":{label:"🟡 樂觀適居帶（內側延伸）：近代金星與失控溫室之間",color:"#a3e635"},
+ "conservative":{label:"🟢 保守適居帶內：液態水在氣候模型下可穩定存在",color:"#4ade80"},
+ "optimistic-outer":{label:"🟡 樂觀適居帶（外側延伸）：最大溫室與早期火星之間",color:"#a3e635"},
+ "too-cold":{label:"🧊 太冷：在樂觀適居帶外緣之外",color:"#60a5fa"}
+};
+// Literature-approximate presets: star Teff/R/M + planet a
+const PRESETS={
+ earth:{label:"🌍 地球（太陽）",teff:5778,radius:1,mass:1,a:1,albedo:0.3},
+ venus:{label:"金星（太陽）",teff:5778,radius:1,mass:1,a:0.723,albedo:0.75},
+ mars:{label:"火星（太陽）",teff:5778,radius:1,mass:1,a:1.524,albedo:0.25},
+ proximaB:{label:"比鄰星 b",teff:3042,radius:0.1542,mass:0.1221,a:0.0485,albedo:0.3},
+ trappistE:{label:"TRAPPIST-1 e",teff:2566,radius:0.1192,mass:0.0898,a:0.02925,albedo:0.3},
+ kepler186f:{label:"克卜勒-186f",teff:4018,radius:0.523,mass:0.544,a:0.432,albedo:0.3},
+ kepler442b:{label:"克卜勒-442b",teff:4402,radius:0.60,mass:0.61,a:0.409,albedo:0.3},
+ gj667cc:{label:"葛利澤 667 Cc",teff:3350,radius:0.34,mass:0.33,a:0.125,albedo:0.3},
+ lhs1140b:{label:"LHS 1140 b",teff:3216,radius:0.216,mass:0.184,a:0.0936,albedo:0.3}
+};
+const state={teff:5778,radius:1,mass:1,a:1,albedo:0.3,preset:"earth"};
+let last=null;
+const fmt=(v,d=3)=>v.toLocaleString("zh-Hant",{maximumFractionDigits:d,minimumFractionDigits:0});
+function compute(p){
+  const lum=luminosityLsun(p.radius,p.teff), hz=hzBoundaries(lum,p.teff);
+  return {lum,hz,cls:classify(p.a,hz),insol:insolationEarth(lum,p.a),
+    teq:equilibriumTempK(p.teff,p.radius,p.a,p.albedo),
+    periodDays:orbitalPeriodDays(p.a,p.mass),
+    extrapolated:p.teff<2600||p.teff>7200};
+}
+function render(){
+  const p=state,r=compute(p);last=r;
+  $("vTeff").textContent=fmt(p.teff,0)+" K";
+  $("vRadius").textContent=fmt(p.radius,3)+" R☉";
+  $("vMass").textContent=fmt(p.mass,3)+" M☉";
+  $("vA").textContent=fmt(p.a,4)+" AU";
+  $("vAlbedo").textContent=fmt(p.albedo,2);
+  $("rLum").innerHTML=(r.lum>=0.01?fmt(r.lum,4):r.lum.toExponential(2))+' <span class="u">L☉</span>';
+  $("rCons").innerHTML=fmt(r.hz.conservative.inner,3)+"–"+fmt(r.hz.conservative.outer,3)+' <span class="u">AU</span>';
+  $("rOpt").innerHTML=fmt(r.hz.optimistic.inner,3)+"–"+fmt(r.hz.optimistic.outer,3)+' <span class="u">AU</span>';
+  $("rInsol").innerHTML=fmt(r.insol,3)+' <span class="u">S⊕</span>';
+  $("rTeq").innerHTML=fmt(r.teq,0)+' <span class="u">K（'+fmt(r.teq-273.15,0)+' °C）</span>';
+  $("rPeriod").innerHTML=r.periodDays>=730?fmt(r.periodDays/365.25,2)+' <span class="u">年</span>':fmt(r.periodDays,1)+' <span class="u">天</span>';
+  const info=CLASS_INFO[r.cls];
+  $("verdict").innerHTML='<span style="color:'+info.color+'">'+info.label+'</span>'+
+    (r.extrapolated?' <span style="color:#fb923c">（⚠ Teff 超出多項式適用範圍 2600–7200 K，屬外推）</span>':"");
+  $("boundsBody").innerHTML=BOUNDARIES.map(b=>{
+    const o=r.hz[b.key];
+    return "<tr><td>"+b.name+"</td><td class='note'>"+b.meaning+"</td><td class='num'>"+fmt(o.seff,3)+"</td><td class='num'>"+fmt(o.au,4)+"</td></tr>";
+  }).join("");
+  draw(r);
+}
+function draw(r){
+  const cv=$("chart"),ctx=cv.getContext("2d");if(!ctx)return;
+  const W=cv.width,H=cv.height,padL=30,padR=20,padT=54,padB=44,barY=110,barH=54;
+  ctx.clearRect(0,0,W,H);
+  const lo=-2,hi=1;
+  const X=au=>padL+(Math.log10(Math.max(au,0.01))-lo)/(hi-lo)*(W-padL-padR);
+  // star
+  const starR=Math.max(6,Math.min(30,14*state.radius));
+  const grad=ctx.createRadialGradient(padL+6,barY+barH/2,2,padL+6,barY+barH/2,starR*2.2);
+  grad.addColorStop(0,"#fff7d6");grad.addColorStop(0.4,"#ffd166");grad.addColorStop(1,"rgba(255,160,60,0)");
+  ctx.fillStyle=grad;ctx.beginPath();ctx.arc(padL+6,barY+barH/2,starR*2.2,0,7);ctx.fill();
+  // zones
+  const zone=(a1,a2,color)=>{ctx.fillStyle=color;const x1=Math.max(padL,X(a1)),x2=Math.min(W-padR,X(a2));if(x2>x1)ctx.fillRect(x1,barY,x2-x1,barH)};
+  zone(0.01,r.hz.optimistic.inner,"rgba(251,146,60,.45)");
+  zone(r.hz.optimistic.inner,r.hz.optimistic.outer,"rgba(163,230,53,.35)");
+  zone(r.hz.conservative.inner,r.hz.conservative.outer,"rgba(74,222,128,.75)");
+  zone(r.hz.optimistic.outer,10,"rgba(96,165,250,.45)");
+  // axis ticks
+  ctx.fillStyle="#9aa7c7";ctx.font="12px system-ui";ctx.strokeStyle="#26335c";
+  [0.01,0.03,0.1,0.3,1,3,10].forEach(v=>{const x=X(v);ctx.beginPath();ctx.moveTo(x,barY+barH);ctx.lineTo(x,barY+barH+6);ctx.stroke();ctx.fillText(v+"",x-8,barY+barH+22);});
+  ctx.fillText("AU（對數）",W-86,barY+barH+38);
+  // boundary labels
+  ctx.font="11px system-ui";
+  const lab=(au,txt,color,y)=>{const x=X(au);ctx.strokeStyle=color;ctx.beginPath();ctx.moveTo(x,barY-6);ctx.lineTo(x,barY+barH+4);ctx.stroke();
+    ctx.fillStyle=color;ctx.fillText(txt,Math.min(Math.max(x-26,padL),W-90),y);};
+  lab(r.hz.optimistic.inner,"近代金星","#a3e635",barY-24);
+  lab(r.hz.conservative.inner,"失控溫室","#4ade80",barY-10);
+  lab(r.hz.conservative.outer,"最大溫室","#4ade80",barY-10);
+  lab(r.hz.optimistic.outer,"早期火星","#a3e635",barY-24);
+  // planet
+  const px=X(state.a),py=barY+barH/2;
+  ctx.fillStyle="#6ee7ff";ctx.beginPath();ctx.arc(px,py,9,0,7);ctx.fill();
+  ctx.strokeStyle="#e9ecf8";ctx.lineWidth=2;ctx.stroke();
+  ctx.fillStyle="#e9ecf8";ctx.font="bold 13px system-ui";
+  ctx.fillText("行星 "+fmt(state.a,3)+" AU",Math.min(Math.max(px-40,padL),W-130),py+barH/2+40);
+}
+const bind=(id,fn)=>$(id).addEventListener("input",e=>{fn(parseFloat(e.target.value));state.preset=null;markPresets();render()});
+bind("sTeff",v=>state.teff=v);
+bind("sRadius",v=>state.radius=Math.pow(10,v));
+bind("sMass",v=>state.mass=Math.pow(10,v));
+bind("sA",v=>state.a=Math.pow(10,v));
+bind("sAlbedo",v=>state.albedo=v);
+function syncSliders(){
+  $("sTeff").value=state.teff;$("sRadius").value=Math.log10(state.radius);
+  $("sMass").value=Math.log10(state.mass);$("sA").value=Math.log10(state.a);
+  $("sAlbedo").value=state.albedo;
+}
+const planetsEl=$("planets");
+Object.keys(PRESETS).forEach(k=>{
+  const b=document.createElement("button");b.textContent=PRESETS[k].label;b.dataset.p=k;
+  b.addEventListener("click",()=>applyPreset(k));planetsEl.appendChild(b);
+});
+function markPresets(){planetsEl.querySelectorAll("button").forEach(b=>b.classList.toggle("on",b.dataset.p===state.preset))}
+function applyPreset(name){const p=PRESETS[name];
+  Object.assign(state,{teff:p.teff,radius:p.radius,mass:p.mass,a:p.a,albedo:p.albedo,preset:name});
+  syncSliders();markPresets();render();}
+markPresets();render();
+window.__app={state,BOUNDARIES,PRESETS,seff,luminosityLsun,boundaryDistanceAU,hzBoundaries,
+  insolationEarth,equilibriumTempK,orbitalPeriodDays,classify,compute,applyPreset,
+  get last(){return last},consts:{TSUN,RSUN_AU}};
+</script>
+</body>
+</html>
